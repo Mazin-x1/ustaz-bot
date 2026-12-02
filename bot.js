@@ -375,8 +375,8 @@ async function handle(upd) {
 }
 async function main() {
   if (!TG) { console.error('Missing TELEGRAM_BOT_TOKEN'); process.exit(1); }
-  db = await store.load(); console.log('Storage:', store.kind, '| books:', Object.keys(db.books).length, '| Bot API:', BASE);
-  const me = await api('getMe'); console.log('Ustaz is running as @' + me.username);
+  db = await retry(() => store.load(), 'store.load'); console.log('Storage:', store.kind, '| books:', Object.keys(db.books).length, '| Bot API:', BASE);
+  const me = await retry(() => api('getMe'), 'getMe'); console.log('Ustaz is running as @' + me.username);
   await api('setMyCommands', { commands: [['study', 'Next section of the book'], ['quiz', 'Quiz me'], ['explain', 'Explain a topic'], ['feynman', 'Teach it back to me'], ['summary', 'Summary'], ['progress', 'My understanding levels'], ['books', 'My books'], ['profile', 'Tell Ustaz about you'], ['lang', 'Arabic / English']].map(([command, description]) => ({ command, description })) }).catch(() => {});
   const publicUrl = process.env.WEBHOOK_URL || process.env.RENDER_EXTERNAL_URL;
   if (publicUrl) return runWebhook(publicUrl);
@@ -402,8 +402,11 @@ async function runWebhook(publicUrl) {
     }
     res.statusCode = 200; res.end('Ustaz is alive');   // health check / keep-awake ping
   }).listen(+process.env.PORT || 10000, () => console.log('Webhook server on', process.env.PORT || 10000));
-  await api('setWebhook', { url: publicUrl.replace(/\/+$/, '') + route, secret_token: secret, allowed_updates: ['message', 'callback_query'], drop_pending_updates: false });
+  await retry(() => api('setWebhook', { url: publicUrl.replace(/\/+$/, '') + route, secret_token: secret, allowed_updates: ['message', 'callback_query'], drop_pending_updates: false }), 'setWebhook');
   console.log('Webhook set:', publicUrl);
 }
 module.exports = { downloadTo, directUrl, gemini, systemPrompt, detectIntent, ingest, search, section, md2html, chunkPages, tok };
+process.on('unhandledRejection', e => console.error('unhandled', e && e.message));
+process.on('uncaughtException', e => console.error('uncaught', e && e.message));
+const retry = async (fn, label) => { for (let i = 0; ; i++) { try { return await fn(); } catch (e) { console.error(label, 'failed, retrying:', e.message); await new Promise(r => setTimeout(r, Math.min(30000, 2000 * (i + 1)))); } } };
 if (require.main === module) main();
