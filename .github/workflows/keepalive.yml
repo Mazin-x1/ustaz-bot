@@ -1,0 +1,10 @@
+# Pings the bot every 10 minutes so the free host does not put it to sleep.
+name: keepalive
+on:
+  schedule: [{ cron: "*/10 * * * *" }]
+  workflow_dispatch: {}
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl -fsS --max-time 60 "${{ vars.BOT_URL }}" || true

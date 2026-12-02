@@ -1,0 +1,27 @@
+# One command runs everything: docker compose up -d --build
+services:
+  telegram-bot-api:                      # self-hosted Bot API server: lifts the 20 MB file cap to 2 GB
+    image: aiogram/telegram-bot-api:latest
+    restart: always
+    environment:
+      TELEGRAM_API_ID: ${TELEGRAM_API_ID}
+      TELEGRAM_API_HASH: ${TELEGRAM_API_HASH}
+      TELEGRAM_LOCAL: "1"                # files are saved on the shared volume, the bot reads them directly
+    volumes:
+      - botapi-data:/var/lib/telegram-bot-api
+
+  bot:
+    build: .
+    restart: always
+    depends_on: [telegram-bot-api]
+    env_file: .env
+    environment:
+      TELEGRAM_API_BASE: http://telegram-bot-api:8081
+      MAX_UPLOAD_MB: "300"
+    volumes:
+      - botapi-data:/var/lib/telegram-bot-api
+      - bot-data:/app/data
+
+volumes:
+  botapi-data:
+  bot-data:

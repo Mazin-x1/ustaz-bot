@@ -1,0 +1,6 @@
+.env
+data/
+*.log
+node_modules/
+*.tar.gz
+live-test.js
